@@ -20,7 +20,7 @@ export PS1="${DOT_HERMETIC:+[hermetic:${DOT_HERMETIC}] }${PS1}"
 export MYCONFIGINSTALLED=1
 
 export XDG_CONFIG_HOME=${DOTFILES:-$HOME}/.config
-export XDG_DATA_HOME=${GSCRATCH:-$HOME}/.local/share
+export XDG_DATA_HOME=${SCRATCH:-$HOME}/.local/share
 export XDG_STATE_HOME=${DOTFILES:-$HOME}/.local/state
 export XDG_CACHE_HOME=${SCRATCH:-$HOME}/.cache
 
