@@ -12,6 +12,7 @@ spack:
   - py-hatchling
   # editor
   - neovim
+  - tree-sitter+cli  # nvim-treesitter 'main' builds parsers with it
   - ripgrep
   - py-python-lsp-ruff
   # graphs
