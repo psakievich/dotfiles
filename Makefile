@@ -11,6 +11,9 @@
 #   make unskills remove those links
 DOTFILES_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))/
 
+# gitignored, worktree-local overrides
+-include $(DOTFILES_DIR)local.mk
+
 TPM_VERSION ?= master
 TPM_URL     ?= https://github.com/tmux-plugins/tpm.git
 TPM_DIR     ?= $(DOTFILES_DIR).tmux/plugins/tpm
@@ -23,9 +26,6 @@ DOT_ENV     ?= $(DOTFILES_DIR)env.sh
 SKILLS_URL     ?= git@github.com:psakievich/skills.git
 SKILLS_DIR     ?= $(DOTFILES_DIR).skills
 SKILLS_TARGETS ?= $(HOME)/.claude/skills $(HOME)/.agents/skills
-
-# gitignored, worktree-local overrides
--include $(DOTFILES_DIR)local.mk
 
 .PHONY: all deps update-deps stow unstow skills update-skills unskills
 
