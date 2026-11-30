@@ -44,19 +44,15 @@ now(function()
   })
   add({
     source = 'nvim-treesitter/nvim-treesitter',
-    -- Use 'master' while monitoring updates in 'main'
-    checkout = 'master',
-    monitor = 'main',
+    -- 'main' needs the tree-sitter CLI (>= 0.25) and a C compiler
+    checkout = 'main',
     -- Perform action after every checkout
     hooks = { post_checkout = function() vim.cmd('TSUpdate') end },
   })
   add({
     source = 'neovim/nvim-lspconfig',
   })
-  require('nvim-treesitter.configs').setup({
-    ensure_installed = tslangs,
-    highlight = { enable = true },
-  })
+  require('nvim-treesitter').install(tslangs)
   end)
 later(function()
   add({
@@ -137,8 +133,10 @@ o   },
 }
 
 vim.api.nvim_create_autocmd('FileType', {
-	pattern = tslangs, 
-	callback = function() vim.treesitter.start() end,
+	-- parser names differ from filetypes (bash -> sh, git_config -> gitconfig)
+	pattern = vim.iter(tslangs):map(vim.treesitter.language.get_filetypes):flatten():totable(),
+	-- pcall: the parser may not be installed yet
+	callback = function() pcall(vim.treesitter.start) end,
 })
 
 vim.lsp.enable({
