@@ -11,8 +11,11 @@ unset _dot_env
 export EDITOR=nvim
 
 
-PS1="[${SHLVL}] ${PS1}"
-export PS1="${DOT_HERMETIC:+[hermetic:${DOT_HERMETIC}]} ${PS1}"
+if [[ "$PS1" != *"[${SHLVL}]"* ]]; then
+  PS1="[${SHLVL}] ${PS1}"
+fi
+
+export PS1="${DOT_HERMETIC:+[hermetic:${DOT_HERMETIC}] }${PS1}"
 
 export MYCONFIGINSTALLED=1
 
