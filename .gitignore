@@ -18,3 +18,4 @@ env-src
 .build
 local.mk
 env.sh
+.skills
