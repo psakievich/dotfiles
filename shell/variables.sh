@@ -17,9 +17,9 @@ export PS1="${DOT_HERMETIC:+[hermetic:${DOT_HERMETIC}]} ${PS1}"
 export MYCONFIGINSTALLED=1
 
 export XDG_CONFIG_HOME=${DOTFILES:-$HOME}/.config
-export XDG_DATA_HOME=${DOTFILES:-$HOME}/.local/share
+export XDG_DATA_HOME=${GSCRATCH:-$HOME}/.local/share
 export XDG_STATE_HOME=${DOTFILES:-$HOME}/.local/state
-export XDG_CACHE_HOME=${DOTFILES:-$HOME}/.cache
+export XDG_CACHE_HOME=${SCRATCH:-$HOME}/.cache
 
 export SPACK_DISABLE_LOCAL_CONFIG=true
 export SPACK_USER_CONFIG_PATH=${XDG_STATE_HOME}/dotspack
