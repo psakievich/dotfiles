@@ -1,15 +1,15 @@
 #!/bin/bash
 
-JDIR=${RECORDS_HOME:-$HOME/.local/journal}
+JDIR=${RECORDS_HOME:-$HOME/.local/}journal
 
 if [ ! -d "$JDIR" ]; then
-  mkdir -p ${JDIR}
+  mkdir -p "${JDIR}"
 fi
 
-dfile=$(date "+%m-%d").md
+dfile="${JDIR}/$(date "+%m-%d").md"
 now="## $(date "+%Y (%A)")"
 
-if [ ! -f "$JDIR/$dfile" ]; then
+if [ ! -f "$dfile" ]; then
   touch "$dfile"
 fi
 
