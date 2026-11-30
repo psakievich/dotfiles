@@ -17,7 +17,8 @@ TPM_DIR     ?= $(DOTFILES_DIR).tmux/plugins/tpm
 STOW        ?= stow
 DOT_ENV     ?= $(DOTFILES_DIR)env.sh
 
-# Agent skills: one repo, each skill linked into every SKILLS_TARGETS dir.
+# Agent skills: one repo, stowed as a package into every SKILLS_TARGETS dir,
+# so each top-level skill directory becomes one link there.
 # Point SKILLS_DIR at an existing checkout to work on the skills in place.
 SKILLS_URL     ?= git@github.com:psakievich/skills.git
 SKILLS_DIR     ?= $(DOTFILES_DIR).skills
@@ -52,12 +53,18 @@ unstow:
 $(SKILLS_DIR):
 	git clone $(SKILLS_URL) $@
 
+# $(call stow-skills,<stow action flag>)
+skills_pkg  = $(patsubst %/,%,$(SKILLS_DIR))
+stow-skills = [ ! -f '$(DOT_ENV)' ] || . '$(DOT_ENV)'; for t in $(SKILLS_TARGETS); do \
+	mkdir -p "$$t" && $(STOW) --dir '$(dir $(skills_pkg))' --target "$$t" $(1) '$(notdir $(skills_pkg))' || exit 1; done
+
+# --restow also drops links to skills that no longer exist
 skills: $(SKILLS_DIR)
-	$(DOTFILES_DIR)bin/link-skills '$(SKILLS_DIR)' $(SKILLS_TARGETS)
+	$(call stow-skills,--restow)
 
 update-skills: $(SKILLS_DIR)
 	git -C '$(SKILLS_DIR)' pull --ff-only
-	$(DOTFILES_DIR)bin/link-skills '$(SKILLS_DIR)' $(SKILLS_TARGETS)
+	$(call stow-skills,--restow)
 
 unskills:
-	[ ! -d '$(SKILLS_DIR)' ] || $(DOTFILES_DIR)bin/link-skills --unlink '$(SKILLS_DIR)' $(SKILLS_TARGETS)
+	[ ! -d '$(SKILLS_DIR)' ] || { $(call stow-skills,--delete); }

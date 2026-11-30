@@ -20,6 +20,8 @@ jobs:
       run: bash tools/test/test_make.sh
     - name: Hermetic shell test
       run: bash test/test_hermetic.sh
+    - name: Install stow
+      run: if command -v brew >/dev/null; then brew install stow; else sudo apt-get install -y stow; fi
     - name: Skills linking test
       run: bash test/test_skills.sh
 

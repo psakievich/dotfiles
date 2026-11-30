@@ -28,7 +28,7 @@ bash --rcfile stow-point/.profile   # test without touching $HOME
 ```
 
 ### Agent skills
-`make skills` clones `SKILLS_URL` (a separate repo) into gitignored `.skills/` unless `SKILLS_DIR` points at an existing checkout, then `bin/link-skills` links each `*/SKILL.md` directory into every `SKILLS_TARGETS` dir (default `~/.claude/skills` for Claude Code and `~/.agents/skills` for Codex). Per-skill links, so other skills in those dirs (e.g. `~/.claude/skills/synced`) are untouched; it never replaces a real file or a link pointing elsewhere, and prunes dangling links into `SKILLS_DIR`. Tested by `test/test_skills.sh`.
+`make skills` clones `SKILLS_URL` (a separate repo) into gitignored `.skills/` unless `SKILLS_DIR` points at an existing checkout, then stows that repo as a package (`--restow`) into every `SKILLS_TARGETS` dir (default `~/.claude/skills` for Claude Code and `~/.agents/skills` for Codex). Each top-level skill directory becomes one link, so other skills in those dirs (e.g. `~/.claude/skills/synced`) are untouched; restow drops links to removed skills, and stow aborts on conflicts. Non-skill top-level entries of the skills repo must be listed in its `.stow-local-ignore` (stow's defaults already skip `.git`, `README*`, `LICENSE*`). Tested by `test/test_skills.sh`.
 
 `Makefile` `-include`s a gitignored `local.mk`.
 

@@ -19,9 +19,11 @@ $ make unskills                    # remove those links
 ```
 
 `make skills` (run by `install.sh`) gives Claude Code and Codex the same skills: it clones
-`SKILLS_URL` into `.skills/` and links each skill directory (one holding a `SKILL.md`) into every
-directory in `SKILLS_TARGETS`. It never replaces a real file or a foreign link, and drops links to
-skills that are gone. To edit the skills in place, set `SKILLS_DIR` to your own checkout.
+`SKILLS_URL` into `.skills/` and stows that repo as a package into every directory in
+`SKILLS_TARGETS`, so each skill directory becomes one link there and links to removed skills are
+dropped. Stow aborts without changes on a conflicting file or foreign link. Top-level entries of
+the skills repo that are not skills belong in its `.stow-local-ignore`. To edit the skills in place,
+set `SKILLS_DIR` to your own checkout.
 
 Machine-specific settings go in an untracked `~/.dotlocal` (plain sh). The profile, `install.sh`
 and `tools/install.sh` all source it, e.g.
