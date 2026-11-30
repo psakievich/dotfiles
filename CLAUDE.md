@@ -23,8 +23,12 @@ A POSIX sh file in `$HOME` (path overridable with `DOTLOCAL`) that `stow-point/.
 ./install.sh --no-tools   # dotfiles only
 make deps                 # clone tpm into .tmux/plugins/tpm
 make stow / make unstow   # (un)link stow-point/ into $HOME; stow may come from env.sh
+make skills / make unskills  # (un)link agent skills; update-skills pulls first
 bash --rcfile stow-point/.profile   # test without touching $HOME
 ```
+
+### Agent skills
+`make skills` clones `SKILLS_URL` (a separate repo) into gitignored `.skills/` unless `SKILLS_DIR` points at an existing checkout, then `bin/link-skills` links each `*/SKILL.md` directory into every `SKILLS_TARGETS` dir (default `~/.claude/skills` for Claude Code and `~/.agents/skills` for Codex). Per-skill links, so other skills in those dirs (e.g. `~/.claude/skills/synced`) are untouched; it never replaces a real file or a link pointing elsewhere, and prunes dangling links into `SKILLS_DIR`. Tested by `test/test_skills.sh`.
 
 `Makefile` `-include`s a gitignored `local.mk`.
 
@@ -81,5 +85,5 @@ The config scopes read the roots from `DOTSPACK_BUILD`/`DOTSPACK_RUNTIME`, which
 
 ## CI
 `.github/workflows/tests.yml`:
-- **fast-checks** (push/PR to `main`): `tools/test/test_make.sh` (dry-run plan with a mock spack, plus `link`) and `test/test_hermetic.sh` (env.sh loading and `hermetic` with a fake env.sh)
+- **fast-checks** (push/PR to `main`): `tools/test/test_make.sh` (dry-run plan with a mock spack, plus `link`) and `test/test_hermetic.sh` (env.sh loading and `hermetic` with a fake env.sh) and `test/test_skills.sh` (skill linking)
 - **full-build** (manual): `install.sh` with separate build/runtime roots, deletes the build root, then checks that `env.sh` is a link and that the tools run

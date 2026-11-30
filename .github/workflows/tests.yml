@@ -20,6 +20,8 @@ jobs:
       run: bash tools/test/test_make.sh
     - name: Hermetic shell test
       run: bash test/test_hermetic.sh
+    - name: Skills linking test
+      run: bash test/test_skills.sh
 
   full-build:
     if: github.event_name == 'workflow_dispatch'

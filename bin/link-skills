@@ -1,0 +1,46 @@
+#!/bin/sh
+# Link every skill (a directory holding SKILL.md) in SKILLS_DIR into each
+# TARGET directory, e.g. ~/.claude/skills (Claude Code) and ~/.agents/skills
+# (Codex). Each skill gets its own link, so other skills in a target are left
+# alone. Links into SKILLS_DIR whose skill is gone are removed.
+#
+#   link-skills SKILLS_DIR TARGET...           link
+#   link-skills --unlink SKILLS_DIR TARGET...  remove links into SKILLS_DIR
+#
+# Never replaces a real file or directory, or a link that points elsewhere.
+set -eu
+
+unlink=
+if [ "${1:-}" = --unlink ]; then unlink=1; shift; fi
+[ $# -ge 2 ] || { echo "usage: $0 [--unlink] SKILLS_DIR TARGET..." >&2; exit 2; }
+
+src=$(cd "$1" && pwd -P)
+shift
+
+for target in "$@"; do
+  mkdir -p "$target"
+
+  # drop our links: all of them with --unlink, else only the dangling ones
+  for link in "$target"/*; do
+    [ -L "$link" ] || continue
+    case $(readlink "$link") in
+      "$src"/*) if [ -n "$unlink" ] || [ ! -e "$link" ]; then
+                  rm "$link"; echo "unlinked $link"
+                fi ;;
+    esac
+  done
+  [ -z "$unlink" ] || continue
+
+  for skill in "$src"/*/SKILL.md; do
+    [ -f "$skill" ] || continue
+    dir=${skill%/SKILL.md}
+    link=$target/${dir##*/}
+    if [ -L "$link" ] && [ "$(readlink "$link")" = "$dir" ]; then
+      continue
+    elif [ -e "$link" ] || [ -L "$link" ]; then
+      echo "skipping $link: already exists and is not a link to $dir" >&2
+    else
+      ln -s "$dir" "$link"; echo "linked $link -> $dir"
+    fi
+  done
+done
