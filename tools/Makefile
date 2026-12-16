@@ -55,6 +55,17 @@ SPACK         := $(SPACK_ROOT)/bin/spack
 SPACK_BUILD   := $(SPACK) -C $(CONFIG_ROOT)/common -C $(CONFIG_ROOT)/build
 SPACK_RUNTIME := $(SPACK) -C $(CONFIG_ROOT)/common -C $(CONFIG_ROOT)/runtime
 
+# load.sh is generated from a clean environment: make_load_sh.py keeps only
+# what `env activate --sh` added to the environment it ran in, so running it
+# from a shell that already sourced load.sh (view/bin already first on PATH)
+# would drop PATH. The python is resolved on the caller's PATH and handed to
+# spack too (SPACK_PYTHON); the rest of the caller's environment is left out.
+CLEAN_PATH ?= $(shell getconf PATH 2>/dev/null || echo /usr/bin:/bin:/usr/sbin:/sbin)
+PYTHON_BIN := $(or $(shell command -v $(PYTHON) 2>/dev/null),$(PYTHON))
+CLEAN_ENV   = env -i HOME='$(HOME)' PATH='$(CLEAN_PATH)' SPACK_PYTHON='$(PYTHON_BIN)' \
+  DOTSPACK_BUILD='$(DOTSPACK_BUILD)' DOTSPACK_RUNTIME='$(DOTSPACK_RUNTIME)' \
+  SPACK_DISABLE_LOCAL_CONFIG=1 SPACK_USER_CACHE_PATH='$(SPACK_USER_CACHE_PATH)'
+
 .PHONY: all deps update-deps build concretize deploy link gc clean build-wipe runtime-wipe
 
 all: build deploy
@@ -104,7 +115,8 @@ $(LOAD_SH): $(BUILD_ENV)/.cached
 	$(SPACK_RUNTIME) -e $(DEPLOY_ENV) mirror add --unsigned dotbuild $(BUILDCACHE)
 	$(SPACK_RUNTIME) -e $(DEPLOY_ENV) concretize
 	$(SPACK_RUNTIME) -e $(DEPLOY_ENV) install --use-buildcache only
-	$(SPACK_RUNTIME) env activate --sh $(DEPLOY_ENV) | $(PYTHON) $(TOOLS_DIR)lib/make_load_sh.py > $(@).tmp
+	$(CLEAN_ENV) $(SPACK_RUNTIME) env activate --sh $(DEPLOY_ENV) \
+	  | $(CLEAN_ENV) '$(PYTHON_BIN)' $(TOOLS_DIR)lib/make_load_sh.py > $(@).tmp
 	mv $(@).tmp $(@)
 
 # Point a file some shell sources (e.g. $DOTFILES/env.sh) at load.sh.
