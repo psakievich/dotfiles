@@ -104,17 +104,25 @@ $(BUILD_ENV)/.cached: $(BUILD_ENV)/spack.lock
 
 # ── Deploy (DOT_RUNTIME_ROOT) ────────────────────────────────────────
 # A small env include-concretes the build env and installs its link/run
-# closure from the buildcache only: no compiling, no build deps. load.sh only
-# references the view, so the build root can be wiped afterwards.
+# closure from the buildcache only: no compiling, no build deps (.deployed).
+# load.sh is its own step, so a change to how it is generated rewrites only
+# load.sh. It references only the view, so the build root can be wiped
+# afterwards.
+DEPLOYED := $(DEPLOY_ENV)/.deployed
+
 deploy: $(LOAD_SH)
 
-$(LOAD_SH): $(BUILD_ENV)/.cached
+$(DEPLOYED): $(BUILD_ENV)/.cached
 	rm -rf $(DEPLOY_ENV)
 	mkdir -p $(DOT_RUNTIME_ROOT)
 	$(SPACK_RUNTIME) env create -d --with-view $(VIEW) --include-concrete $(BUILD_ENV) $(DEPLOY_ENV)
 	$(SPACK_RUNTIME) -e $(DEPLOY_ENV) mirror add --unsigned dotbuild $(BUILDCACHE)
 	$(SPACK_RUNTIME) -e $(DEPLOY_ENV) concretize
 	$(SPACK_RUNTIME) -e $(DEPLOY_ENV) install --use-buildcache only
+	touch $(@)
+
+$(LOAD_SH): $(DEPLOYED) $(TOOLS_DIR)lib/make_load_sh.py $(TOOLS_DIR)Makefile
+	mkdir -p $(DOT_RUNTIME_ROOT)
 	$(CLEAN_ENV) $(SPACK_RUNTIME) env activate --sh $(DEPLOY_ENV) \
 	  | $(CLEAN_ENV) '$(PYTHON_BIN)' $(TOOLS_DIR)lib/make_load_sh.py > $(@).tmp
 	mv $(@).tmp $(@)

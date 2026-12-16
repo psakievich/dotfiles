@@ -67,6 +67,7 @@ mkdir -p "$D/spack/bin" "$D/build/env"
 cat > "$D/spack/bin/spack" <<'EOF'
 #!/bin/sh
 case "$*" in
+  *"env create"*) for a; do :; done; mkdir -p "$a" ;;
   *"env activate --sh"*)
     v="$DOTSPACK_RUNTIME/view"
     p=$(printf %s "$PATH" | tr : '\n' | grep -vxF "$v/bin" | paste -sd: -)
@@ -87,6 +88,14 @@ has "export PATH=$R/view/bin\"\${PATH:+:\$PATH}\"" \
 has "export CMAKE_PREFIX_PATH=$R/view\"\${CMAKE_PREFIX_PATH:+:\$CMAKE_PREFIX_PATH}\"" \
   && ! has /from/shell && ! has SPACK_ENV \
   && pass "load.sh prepends to path lists and holds nothing from the deploying shell" || fail "load.sh contents"
+
+# load.sh is its own step: when only its generator is newer, nothing is reinstalled
+touch -t 200001010000 "$D/build/env/spack.yaml" "$D/build/env/spack.lock" "$D/build/env/.cached"
+touch -t 200001020000 "$D/build/deploy/.deployed"
+touch -t 200001030000 "$R/load.sh"
+OUT=$(mk -n deploy DOT_BUILD_ROOT="$D/build" ENV_TEMPLATE="$T/tmpl.yaml" SPACK_ROOT="$D/spack")
+has "env activate --sh $D/build/deploy" && ! has "install --use-buildcache" && ! has "env create" \
+  && pass "a newer load.sh generator rewrites only load.sh" || fail "load.sh step"
 rm -rf "$R"
 
 OUT=$(mk -n deps)
