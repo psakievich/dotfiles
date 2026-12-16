@@ -55,6 +55,17 @@ SPACK         := $(SPACK_ROOT)/bin/spack
 SPACK_BUILD   := $(SPACK) -C $(CONFIG_ROOT)/common -C $(CONFIG_ROOT)/build
 SPACK_RUNTIME := $(SPACK) -C $(CONFIG_ROOT)/common -C $(CONFIG_ROOT)/runtime
 
+# load.sh is generated from a clean environment: make_load_sh.py keeps only
+# what `env activate --sh` added to the environment it ran in, so running it
+# from a shell that already sourced load.sh (view/bin already first on PATH)
+# would drop PATH. The python is resolved on the caller's PATH and handed to
+# spack too (SPACK_PYTHON); the rest of the caller's environment is left out.
+CLEAN_PATH ?= $(shell getconf PATH 2>/dev/null || echo /usr/bin:/bin:/usr/sbin:/sbin)
+PYTHON_BIN := $(or $(shell command -v $(PYTHON) 2>/dev/null),$(PYTHON))
+CLEAN_ENV   = env -i HOME='$(HOME)' PATH='$(CLEAN_PATH)' SPACK_PYTHON='$(PYTHON_BIN)' \
+  DOTSPACK_BUILD='$(DOTSPACK_BUILD)' DOTSPACK_RUNTIME='$(DOTSPACK_RUNTIME)' \
+  SPACK_DISABLE_LOCAL_CONFIG=1 SPACK_USER_CACHE_PATH='$(SPACK_USER_CACHE_PATH)'
+
 .PHONY: all deps update-deps build concretize deploy link gc clean build-wipe runtime-wipe
 
 all: build deploy
@@ -93,18 +104,32 @@ $(BUILD_ENV)/.cached: $(BUILD_ENV)/spack.lock
 
 # ── Deploy (DOT_RUNTIME_ROOT) ────────────────────────────────────────
 # A small env include-concretes the build env and installs its link/run
-# closure from the buildcache only: no compiling, no build deps. load.sh only
-# references the view, so the build root can be wiped afterwards.
+# closure from the buildcache only: no compiling, no build deps (.deployed).
+# load.sh is its own step, so a change to how it is generated rewrites only
+# load.sh. It references only the view, so the build root can be wiped
+# afterwards.
+DEPLOYED := $(DEPLOY_ENV)/.deployed
+
 deploy: $(LOAD_SH)
 
-$(LOAD_SH): $(BUILD_ENV)/.cached
+# The manifest is written directly: `env create --include-concrete` still
+# writes the deprecated `include_concrete:` key, and Spack warns on every use.
+$(DEPLOYED): $(BUILD_ENV)/.cached
 	rm -rf $(DEPLOY_ENV)
-	mkdir -p $(DOT_RUNTIME_ROOT)
-	$(SPACK_RUNTIME) env create -d --with-view $(VIEW) --include-concrete $(BUILD_ENV) $(DEPLOY_ENV)
-	$(SPACK_RUNTIME) -e $(DEPLOY_ENV) mirror add --unsigned dotbuild $(BUILDCACHE)
+	mkdir -p $(DEPLOY_ENV) $(DOT_RUNTIME_ROOT)
+	printf '%s\n' 'spack:' '  specs: []' \
+	  '  include:' "  - '$(BUILD_ENV)/spack.lock'" \
+	  "  view: '$(VIEW)'" '  concretizer:' '    unify: true' \
+	  '  mirrors:' '    dotbuild:' "      url: '$(BUILDCACHE)'" '      signed: false' \
+	  > $(DEPLOY_ENV)/spack.yaml
 	$(SPACK_RUNTIME) -e $(DEPLOY_ENV) concretize
 	$(SPACK_RUNTIME) -e $(DEPLOY_ENV) install --use-buildcache only
-	$(SPACK_RUNTIME) env activate --sh $(DEPLOY_ENV) | $(PYTHON) $(TOOLS_DIR)lib/make_load_sh.py > $(@).tmp
+	touch $(@)
+
+$(LOAD_SH): $(DEPLOYED) $(TOOLS_DIR)lib/make_load_sh.py $(TOOLS_DIR)Makefile
+	mkdir -p $(DOT_RUNTIME_ROOT)
+	$(CLEAN_ENV) $(SPACK_RUNTIME) env activate --sh $(DEPLOY_ENV) \
+	  | $(CLEAN_ENV) '$(PYTHON_BIN)' $(TOOLS_DIR)lib/make_load_sh.py > $(@).tmp
 	mv $(@).tmp $(@)
 
 # Point a file some shell sources (e.g. $DOTFILES/env.sh) at load.sh.

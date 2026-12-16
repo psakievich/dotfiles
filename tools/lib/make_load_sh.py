@@ -12,6 +12,11 @@ script is sourced:
 
 SPACK_* variables and aliases are dropped, so the result does not depend on
 the spack environment directory (which lives in the scratch build root).
+A *PATH variable that was unset is prepended to as well, so it extends the
+value of the shell that sources the script.
+
+Run it, and spack, from a clean environment (the Makefile does): if the view
+is already on PATH, spack adds nothing and PATH would be left out.
 
 Usage: spack env activate --sh <env> | make_load_sh.py > load.sh
 """
@@ -30,14 +35,19 @@ def unquote(raw):
     return parts[0] if parts else ""
 
 
+def prepend(var, added, sep):
+    return f'export {var}={shlex.quote(added)}"${{{var}:+{sep}${var}}}"'
+
+
 def portable(var, new):
     sep = ";" if var in SEMICOLON_VARS else ":"
     old = os.environ.get(var, "")
     if old and new != old and new.endswith(sep + old):
-        added = new[: -len(sep + old)]
-        return f'export {var}={shlex.quote(added)}"${{{var}:+{sep}${var}}}"'
+        return prepend(var, new[: -len(sep + old)], sep)
     if old and new == old:
         return None  # spack did not change it
+    if not old and var.endswith("PATH"):
+        return prepend(var, new, sep)  # a path list spack started from scratch
     return f"export {var}={shlex.quote(new)}"
 
 
