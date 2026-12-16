@@ -112,11 +112,16 @@ DEPLOYED := $(DEPLOY_ENV)/.deployed
 
 deploy: $(LOAD_SH)
 
+# The manifest is written directly: `env create --include-concrete` still
+# writes the deprecated `include_concrete:` key, and Spack warns on every use.
 $(DEPLOYED): $(BUILD_ENV)/.cached
 	rm -rf $(DEPLOY_ENV)
-	mkdir -p $(DOT_RUNTIME_ROOT)
-	$(SPACK_RUNTIME) env create -d --with-view $(VIEW) --include-concrete $(BUILD_ENV) $(DEPLOY_ENV)
-	$(SPACK_RUNTIME) -e $(DEPLOY_ENV) mirror add --unsigned dotbuild $(BUILDCACHE)
+	mkdir -p $(DEPLOY_ENV) $(DOT_RUNTIME_ROOT)
+	printf '%s\n' 'spack:' '  specs: []' \
+	  '  include:' "  - '$(BUILD_ENV)/spack.lock'" \
+	  "  view: '$(VIEW)'" '  concretizer:' '    unify: true' \
+	  '  mirrors:' '    dotbuild:' "      url: '$(BUILDCACHE)'" '      signed: false' \
+	  > $(DEPLOY_ENV)/spack.yaml
 	$(SPACK_RUNTIME) -e $(DEPLOY_ENV) concretize
 	$(SPACK_RUNTIME) -e $(DEPLOY_ENV) install --use-buildcache only
 	touch $(@)

@@ -29,8 +29,7 @@ has "$MOCK/bin/spack -C $TOOLS/configs/common -C $TOOLS/configs/build env create
 has "-e $B/env concretize" && has "-e $B/env install" \
   && has "buildcache push --unsigned --update-index $B/buildcache" \
   && pass "concretize, install, push to DOT_BUILD_ROOT/buildcache" || fail "build stage"
-has "configs/runtime env create -d --with-view $R/view --include-concrete $B/env $B/deploy" \
-  && has "mirror add --unsigned dotbuild $B/buildcache" \
+has "configs/runtime -e $B/deploy concretize" \
   && has "install --use-buildcache only" && has "> $R/load.sh.tmp" \
   && pass "deploy installs from the buildcache only into DOT_RUNTIME_ROOT" || fail "deploy stage"
 
@@ -67,7 +66,6 @@ mkdir -p "$D/spack/bin" "$D/build/env"
 cat > "$D/spack/bin/spack" <<'EOF'
 #!/bin/sh
 case "$*" in
-  *"env create"*) for a; do :; done; mkdir -p "$a" ;;
   *"env activate --sh"*)
     v="$DOTSPACK_RUNTIME/view"
     p=$(printf %s "$PATH" | tr : '\n' | grep -vxF "$v/bin" | paste -sd: -)
@@ -97,6 +95,12 @@ OUT=$(mk -n deploy DOT_BUILD_ROOT="$D/build" ENV_TEMPLATE="$T/tmpl.yaml" SPACK_R
 has "env activate --sh $D/build/deploy" && ! has "install --use-buildcache" && ! has "env create" \
   && pass "a newer load.sh generator rewrites only load.sh" || fail "load.sh step"
 rm -rf "$R"
+
+# the deploy env's manifest uses `include: [<lock>]`, not deprecated include_concrete
+OUT=$(cat "$D/build/deploy/spack.yaml")
+has "  - '$D/build/env/spack.lock'" && has "view: '$R/view'" && has "url: '$D/build/buildcache'" \
+  && ! has include_concrete \
+  && pass "deploy manifest includes the build lock, view and buildcache" || fail "deploy manifest"
 
 OUT=$(mk -n deps)
 has "git clone --depth 1 --branch develop https://github.com/spack/spack $B/spack" \
