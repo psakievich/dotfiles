@@ -5,6 +5,7 @@ spack:
   # shell / dotfiles
   - tmux
   - stow@2.4.1
+  - gh
   # python
   - python@3.13
   - py-pytest

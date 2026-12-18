@@ -31,7 +31,8 @@ tslangs = {
     'c',
     'cpp',
     'python',
-    'yaml'
+    'yaml',
+    'vimdoc',
   }
 now(function()
   add({
@@ -365,6 +366,53 @@ end
 
 local open_cmds = { h = "split", v = "vsplit", t = "tabnew ", e = "e" }
 
+-- fold by markdown heading level: '# x' starts at 1 '## x' level 2 etc
+function _G.md_heading_foldexpr()
+  local hashes = vim.fn.getline(vim.v.lnum):match("^(#+)%s")
+  return hashes and (">" .. #hashes) or "="
+end
+
+-- goals view: fold every month and week except the current ones
+-- headings come from SetGoalsMonth / SetGoalsWeek:
+--   ## Month Goals: YYYY-MM
+--   ### Weekly Goals: YYYY-MM (Week NN)
+local function goals_folds()
+  -- [0][0]: local to this buffer in this window, so the next file opened
+  -- in the window doesn't inherit heading folds
+  local wo = vim.wo[0][0]
+  wo.foldmethod = "expr"
+  wo.foldexpr = "v:lua.md_heading_foldexpr()"
+  wo.foldenable = true
+  wo.foldlevel = 99
+  vim.cmd("normal! zX")
+
+  local month_now = os.date("%Y-%m")
+  local year_now, week_now = os.date("%Y"), tonumber(os.date("%V"))
+  local months, weeks, cur_month, cur_week = {}, {}, nil, nil
+  for lnum, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+    local month = line:match("^## Month Goals: (%d+%-%d+)")
+    if month then
+      table.insert(months, lnum)
+      if month == month_now then cur_month = lnum end
+    end
+    local year, week = line:match("^### Weekly Goals: (%d+)%-%d+ %(Week (%d+)%)")
+    if year then
+      table.insert(weeks, lnum)
+      -- same calendar year and ISO week; the last match wins
+      if year == year_now and tonumber(week) == week_now then cur_week = lnum end
+    end
+  end
+  cur_month = cur_month or months[#months]
+  cur_week = cur_week or weeks[#weeks]
+
+  -- close inner (week) folds first, then months
+  for _, group in ipairs({ { weeks, cur_week }, { months, cur_month } }) do
+    for _, lnum in ipairs(group[1]) do
+      if lnum ~= group[2] then vim.cmd(lnum .. "foldclose") end
+    end
+  end
+end
+
 local function user_records(file_name, split)
   local file = vim.fn.expand(records_path .. file_name)
   local cmd = open_cmds[split]
@@ -373,6 +421,7 @@ local function user_records(file_name, split)
   else
     open_floating(file)
   end
+  if file_name == "goals.md" then goals_folds() end
   vim.cmd(":normal G$zz")
 end
 
@@ -466,6 +515,24 @@ vim.api.nvim_create_user_command(
   {}
 )
 
+-- :Journal [days_ago] runs bin/journal.sh with EDITOR=echo so the script
+-- prepares the entry and prints its path, then opens it in this nvim
+local journal_sh = vim.fn.fnamemodify(vim.fn.resolve(vim.fn.stdpath("config")), ":h:h") .. "/bin/journal.sh"
+vim.api.nvim_create_user_command(
+  "Journal",
+  function(o)
+    local cmd = { journal_sh }
+    if o.args ~= "" then table.insert(cmd, o.args) end
+    local res = vim.system(cmd, { text = true, env = { EDITOR = "echo" } }):wait()
+    if res.code ~= 0 then
+      vim.notify("journal.sh failed: " .. (res.stderr or ""), vim.log.levels.ERROR)
+      return
+    end
+    vim.cmd.edit(vim.fn.fnameescape(vim.trim(res.stdout)))
+  end,
+  { nargs = "?" }
+)
+
 --------------------------------------------------
 -- Named Terminals (shell + AI agents)
 -- Commands: Claude, ClaudeSplit, ClaudeVSplit, ClaudeTab, ClaudeHere
@@ -474,8 +541,9 @@ vim.api.nvim_create_user_command(
 -- Set default agent: DOT_AI_AGENT=claude
 --------------------------------------------------
 local terminals = {
-  claude = "claude",
   aider  = "aider",
+  claude = "claude",
+  codex  = "codex",
   cursor = "cursor",
   shell  = vim.env.SHELL or "zsh",
 }
@@ -501,14 +569,15 @@ local function show_buf(split, bufnr, title)
   else open_floating_buf(bufnr, title) end
 end
 
-local function open_terminal(name, split)
-  local existing = find_terminal_buf(name)
+local function open_terminal(name, split, buf_name)
+  buf_name = buf_name or name
+  local existing = find_terminal_buf(buf_name)
   if existing then
     local win = vim.fn.bufwinid(existing)
     if win ~= -1 then
       vim.api.nvim_set_current_win(win)
     else
-      show_buf(split, existing, name)
+      show_buf(split, existing, buf_name)
     end
   else
     if split == "h" then vim.cmd("split")
@@ -518,21 +587,41 @@ local function open_terminal(name, split)
     else
       local scratch = vim.api.nvim_create_buf(false, true)
       vim.bo[scratch].bufhidden = "wipe"
-      open_floating_buf(scratch, name)
+      open_floating_buf(scratch, buf_name)
     end
     vim.cmd("terminal " .. get_terminal_cmd(name))
-    vim.b.terminal_name = name
-    vim.cmd("file " .. name)
+    vim.b.terminal_name = buf_name
+    vim.cmd("file " .. vim.fn.fnameescape(buf_name))
   end
   vim.cmd("startinsert")
 end
 
-for name in pairs(terminals) do
-  local Name = name:sub(1,1):upper() .. name:sub(2)
-  register_open_commands(Name, function(split) open_terminal(name, split) end)
+-- a named session is scoped to its agent (":Claude work" -> buffer "claude:work")
+-- so the same session name under two agents opens two terminals
+local function scoped(name, buf_name)
+  return buf_name and (name .. ":" .. buf_name) or nil
 end
 
-vim.api.nvim_create_user_command("AiAgent",
-  function(o) open_terminal(vim.env.DOT_AI_AGENT or "claude", o.args ~= "" and o.args or nil) end,
-  { nargs = "?" }
-)
+local function register_terminal_commands(Name, get_name)
+  vim.api.nvim_create_user_command(Name, function(o)
+    local split, buf_name = o.fargs[1], o.fargs[2]
+    if split and not buf_name and not open_cmds[split] then
+      split, buf_name = nil, split
+    end
+    local name = get_name()
+    open_terminal(name, split, scoped(name, buf_name))
+  end, { nargs = "*" })
+  for suffix, key in pairs(split_suffixes) do
+    vim.api.nvim_create_user_command(Name .. suffix, function(o)
+      local name = get_name()
+      open_terminal(name, key, scoped(name, o.fargs[1]))
+    end, { nargs = "?" })
+  end
+end
+
+for name in pairs(terminals) do
+  local Name = name:sub(1,1):upper() .. name:sub(2)
+  register_terminal_commands(Name, function() return name end)
+end
+
+register_terminal_commands("AiAgent", function() return vim.env.DOT_AI_AGENT or "claude" end)
