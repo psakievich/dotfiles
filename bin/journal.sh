@@ -6,7 +6,6 @@ if [ ! -d "$JDIR" ]; then
   mkdir -p "${JDIR}"
 fi
 
-
 days_ago=${1:-0}
 
 # date shifted back by $days_ago, in the given format
