@@ -466,6 +466,24 @@ vim.api.nvim_create_user_command(
   {}
 )
 
+-- :Journal [days_ago] runs bin/journal.sh with EDITOR=echo so the script
+-- prepares the entry and prints its path, then opens it in this nvim
+local journal_sh = vim.fn.fnamemodify(vim.fn.resolve(vim.fn.stdpath("config")), ":h:h") .. "/bin/journal.sh"
+vim.api.nvim_create_user_command(
+  "Journal",
+  function(o)
+    local cmd = { journal_sh }
+    if o.args ~= "" then table.insert(cmd, o.args) end
+    local res = vim.system(cmd, { text = true, env = { EDITOR = "echo" } }):wait()
+    if res.code ~= 0 then
+      vim.notify("journal.sh failed: " .. (res.stderr or ""), vim.log.levels.ERROR)
+      return
+    end
+    vim.cmd.edit(vim.fn.fnameescape(vim.trim(res.stdout)))
+  end,
+  { nargs = "?" }
+)
+
 --------------------------------------------------
 -- Named Terminals (shell + AI agents)
 -- Commands: Claude, ClaudeSplit, ClaudeVSplit, ClaudeTab, ClaudeHere
