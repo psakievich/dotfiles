@@ -19,3 +19,8 @@ env-src
 local.mk
 env.sh
 .skills
+
+# machine-local app state (credentials, VM state, symlinks into ~/Library)
+.config/gh/hosts.yml
+.config/containers/
+.config/swiftpm/
