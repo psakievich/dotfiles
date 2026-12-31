@@ -87,10 +87,13 @@ later(function()
     }
   )
 
+  local lang_patterns = {
+    markdown_inline = {'markdown.json'}
+  }
   local gen_loader = require('mini.snippets').gen_loader
   require('mini.snippets').setup({
     snippets = {
-      gen_loader.from_lang(),
+      gen_loader.from_lang({lang_patterns = lang_patterns}),
     },
   })
 end)
@@ -102,7 +105,7 @@ require("telescope").setup {
       height = 50000,
       width = 50000,
       preview_width = 0.5,
-o   },
+    },
     mappings = {
       i = {
         ['<C-u>'] = false,
