@@ -441,6 +441,7 @@ local records = {
   notes = "notes.md",
   goals = "goals.md",
   todo  = "todo.md",
+  workout = "workout.md",
 }
 
 for name, file_name in pairs(records) do
@@ -466,8 +467,8 @@ vim.api.nvim_create_user_command(
 vim.keymap.set('n', '<Leader>nn', function() vim.cmd('NewNote') end, {})
 
 -- generic tool for injecting date time string blocks
-local function goals_injection(prefix, time_code, offset)
-  vim.cmd("Goals")
+local function date_injection(cmd, prefix, time_code, offset)
+  vim.cmd(cmd)
   local offset = offset or 0
   local date_str = vim.fn.strftime(time_code, os.time() + offset)
   vim.api.nvim_put(
@@ -478,45 +479,16 @@ local function goals_injection(prefix, time_code, offset)
     }, "l", true, true)
 end
 
-vim.api.nvim_create_user_command(
-  "SetGoalsTomorrow",
-  function()
-    goals_injection("#### Daily Goals: ", '%Y-%m-%d (%a)', 86400)
-  end,
-  {}
-)
+local function register_date_inj_cmds(Name)
+  vim.api.nvim_create_user_command("Set" .. Name .. "Day",      function() date_injection(Name .. 'E', "#### Day: ", '%Y-%m-%d (%a)') end, {})
+  vim.api.nvim_create_user_command("Set" .. Name .. "Week",     function() date_injection(Name .. 'E', "### Week: ", '%Y-%m (Week %V)') end, {})
+  vim.api.nvim_create_user_command("Set" .. Name .. "Month",    function() date_injection(Name .. 'E', "## Month: ", '%Y-%m') end, {})
+  vim.api.nvim_create_user_command("Set" .. Name .. "Year",     function() date_injection(Name .. 'E', "# Year: ", '%Y') end, {})
+  vim.api.nvim_create_user_command("Set" .. Name .. "Tomorrow", function() date_injection(Name .. 'E', "#### Day: ", '%Y-%m-%d (%a)', 86400) end, {})
+end
 
-vim.api.nvim_create_user_command(
-  "SetGoalsDay",
-  function()
-    goals_injection("#### Daily Goals: ", '%Y-%m-%d (%a)')
-  end,
-  {}
-)
-
-vim.api.nvim_create_user_command(
-  "SetGoalsWeek",
-  function()
-    goals_injection("### Weekly Goals: ", '%Y-%m (Week %V)')
-  end,
-  {}
-)
-
-vim.api.nvim_create_user_command(
-  "SetGoalsMonth",
-  function()
-    goals_injection("## Month Goals: ", '%Y-%m')
-  end,
-  {}
-)
-
-vim.api.nvim_create_user_command(
-  "SetGoalsYear",
-  function()
-    goals_injection("# Year Goals: ", '%Y')
-  end,
-  {}
-)
+register_date_inj_cmds("Workout")
+register_date_inj_cmds("Goals")
 
 -- :Journal [days_ago] runs bin/journal.sh with EDITOR=echo so the script
 -- prepares the entry and prints its path, then opens it in this nvim
